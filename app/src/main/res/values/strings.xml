@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">FunCom</string>
+    <string name="title">FunCom — Comunicação ChatGPT ↔ FunGPS</string>
+    <string name="subtitle">Sem Acessibilidade. Captura de ecrã + OCR e captura de áudio interno quando o Android permitir.</string>
+    <string name="start">INICIAR COMUNICAÇÃO</string>
+    <string name="stop">PARAR</string>
+    <string name="test">TESTAR FUNGPS|DESTINO|Leiria</string>
+</resources>

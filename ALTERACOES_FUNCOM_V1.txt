@@ -1,0 +1,11 @@
+FUNCOM V1.0 — APP DE COMUNICAÇÃO EXTERNA
+
+- Projeto Android separado da FunGPS.
+- package: com.intelcar.funcom
+- Sem AccessibilityService e sem BIND_ACCESSIBILITY_SERVICE.
+- Canal escrito: MediaProjection -> ImageReader -> ML Kit OCR -> FUNGPS|...
+- Canal áudio: AudioPlaybackCapture -> PCM -> Vosk inglês -> FUNGPS|...
+- Entrega explícita à FunGPS por ComponentName:
+  com.intelcar.app/com.intelcar.app.WrittenRoomReceiver
+- Diagnóstico visível de captura, OCR, áudio, comando, envio e erro.
+- Workflow GitHub Actions incluída.

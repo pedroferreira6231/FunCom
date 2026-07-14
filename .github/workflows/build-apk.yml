@@ -1,0 +1,109 @@
+name: Construir FunCom v1.0
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Obter projeto
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Instalar Android 16
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Preparar Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Incorporar modelo Vosk inglês para o canal de áudio
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf app/src/main/assets/model-en /tmp/vosk-model-small-en-us-* /tmp/vosk-model-small-en-us-0.15.zip
+          mkdir -p app/src/main/assets/model-en
+          curl --fail --location --retry 4 --retry-delay 3 \
+            "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip" \
+            --output /tmp/vosk-model-small-en-us-0.15.zip
+          unzip -q /tmp/vosk-model-small-en-us-0.15.zip -d /tmp
+          MODEL_DIR=$(find /tmp -mindepth 1 -maxdepth 1 -type d -name "vosk-model-small-en-us-*" -print -quit)
+          test -n "$MODEL_DIR"
+          cp -R "$MODEL_DIR"/. app/src/main/assets/model-en/
+          printf '%s\n' 'funcom-v1-en-us-0.15' > app/src/main/assets/model-en/uuid
+          test -n "$(find app/src/main/assets/model-en -type f -print -quit)"
+
+      - name: Testar estrutura da APP de comunicação
+        run: python3 tools/testar_funcom_v1.py
+
+      - name: Testar parser escrito
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/funcom-written
+          mkdir -p /tmp/funcom-written
+          javac -d /tmp/funcom-written \
+            app/src/main/java/com/intelcar/funcom/WrittenCommandParser.java \
+            tools/com/intelcar/funcom/WrittenCommandParserSelfTest.java
+          java -cp /tmp/funcom-written com.intelcar.funcom.WrittenCommandParserSelfTest
+
+      - name: Testar parser de áudio
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/funcom-voice
+          mkdir -p /tmp/funcom-voice
+          javac -d /tmp/funcom-voice \
+            app/src/main/java/com/intelcar/funcom/VoiceCommandParser.java \
+            tools/com/intelcar/funcom/VoiceCommandParserSelfTest.java
+          java -cp /tmp/funcom-voice com.intelcar.funcom.VoiceCommandParserSelfTest
+
+      - name: Compilar APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Dar nome à APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk FunCom-v1.0-App-Comunicacao.apk
+
+      - name: Verificar APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=FunCom-v1.0-App-Comunicacao.apk
+          BADGING=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | head -1)
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "package: name='com.intelcar.funcom'"
+          echo "$BADGING" | grep -q "versionCode='100'"
+          echo "$BADGING" | grep -q "versionName='1.0'"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK"
+
+      - name: Publicar APK na GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="funcom-v1.0"
+          APK="FunCom-v1.0-App-Comunicacao.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "FunCom v1.0 — APP de comunicação ChatGPT ↔ FunGPS" \
+              --notes "APP Android externa, sem Acessibilidade, com canal escrito por MediaProjection+OCR, canal de áudio por AudioPlaybackCapture+Vosk e entrega explícita à FunGPS."
+          fi
