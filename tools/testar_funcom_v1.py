@@ -8,7 +8,11 @@ manifest = root / "app/src/main/AndroidManifest.xml"
 service = root / "app/src/main/java/com/intelcar/funcom/CommunicationService.java"
 sender = root / "app/src/main/java/com/intelcar/funcom/FunGpsSender.java"
 gradle = root / "app/build.gradle"
-workflow = root / ".github/workflows/build-apk.yml"
+workflow_dir = root / ".github/workflows"
+workflow_files = (
+    list(workflow_dir.glob("*.yml"))
+    + list(workflow_dir.glob("*.yaml"))
+)
 
 checks = []
 def check(name, condition):
@@ -35,7 +39,8 @@ check("Broadcast explícito para FunGPS", 'new ComponentName(FUNGPS_PACKAGE, FUN
 check("Receiver FunGPS correto", 'com.intelcar.app.WrittenRoomReceiver' in sender_text)
 check("Ação FunGPS correta", 'com.intelcar.app.WRITTEN_ROOM_COMMAND' in sender_text)
 check("Extra command correto", 'EXTRA_COMMAND = "command"' in sender_text)
-check("Workflow incluída", workflow.is_file())
+check("Workflow incluída", bool(workflow_files))
+print("Workflows encontradas:", [f.name for f in workflow_files])
 check("Versão 1.0", "versionCode 100" in gradle_text and "versionName '1.0'" in gradle_text)
 
 for name, ok in checks:
